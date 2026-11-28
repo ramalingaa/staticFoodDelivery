@@ -34,7 +34,7 @@ To refresh the map later (OSM changes daily), re-run with **refresh** ticked. Pl
 4. Press Play. Keyboard: W/A/S/D, Space = drift, Shift = boost, C = camera, R = back on road.
 5. Plug in an Android phone with USB debugging and use File → Build Profiles → Android → **Build and Run** to try it on a device.
 
-If the editor reports a compile error, paste it to me — the C# hasn't been through a compiler yet (see README).
+The scripts already compile in CI (*C# compile check*). If something looks or feels wrong when you press Play, send me a screenshot or the Console output.
 
 ## 4. Unity licence for CI (**you**)
 game-ci needs your (free) Unity Personal licence. Follow https://game.ci/docs/github/activation and add secrets:

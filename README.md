@@ -45,10 +45,11 @@ for circle-vs-wall collisions and camera pull-in.
 - **Pipeline**: tested end to end on synthetic data (`cd pipeline && npm test`): it decodes every tile the way the C#
   does and checks that every triangle faces the right way in Unity's coordinate system.
 - **Web prototype**: tested in headless Chrome (streaming, driving, flyovers, collisions, night mode, minimap).
-- **Unity C#**: written against standard Unity 6 APIs but **not yet compiled**. The workspace it was written in had no
-  Unity or .NET toolchain. Expect a short round of compile fixes the first time you open it or the first CI build runs.
-- **Real map data**: not yet baked. The first run of the *Bake map tiles* workflow downloads it. Building heights are
-  estimated where OSM has no `height` / `building:levels`; terrain is flat.
+- **Unity C#**: compiles with 0 errors and 0 warnings against the Unity 6000.0.85f1 libraries (*C# compile check*
+  workflow, runs on every push to `unity/`, no licence needed). It has not yet been run in the editor or on a phone,
+  so expect some tuning (camera, controls, lighting) on the first device test.
+- **Real map data**: baked successfully on GitHub Actions for the 9 tiles around Charminar (≈9,300 buildings,
+  2 MB). Building heights are estimated where OSM has no `height` / `building:levels`; terrain is flat.
 - **Race checkpoints and place coordinates** are approximate and snap to the nearest road (within 200 m).
 
 ## Local commands
