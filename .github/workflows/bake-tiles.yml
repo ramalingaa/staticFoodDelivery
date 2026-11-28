@@ -72,6 +72,14 @@ jobs:
           path: pipeline/raw
           key: osm-raw-${{ github.run_id }}
 
+      - name: Keep test-area tiles as a downloadable artifact
+        if: ${{ inputs.place != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: tiles-${{ github.run_id }}
+          path: pipeline/out/v1
+          retention-days: 14
+
       - name: Upload to Cloudflare R2
         if: ${{ inputs.upload }}
         env:
