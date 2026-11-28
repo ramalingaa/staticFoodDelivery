@@ -1,0 +1,37 @@
+name: C# compile check
+
+# Compiles the game scripts against the real Unity 6 libraries taken from the Unity editor image.
+# Needs no Unity licence, so it runs on every push that touches the Unity project.
+on:
+  workflow_dispatch:
+  push:
+    paths: ['unity/**', '.github/workflows/compile-check.yml', '.github/compile-check/**']
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet/sdk/6* /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+      - name: Extract Unity libraries from the editor image
+        run: |
+          set -e
+          V=$(grep m_EditorVersion: unity/ProjectSettings/ProjectVersion.txt | awk '{print $2}')
+          IMG=unityci/editor:ubuntu-$V-base-3
+          docker pull -q "$IMG"
+          CID=$(docker create "$IMG")
+          mkdir -p ref
+          docker cp "$CID:/opt/unity/Editor/Data/Managed" ref/Managed
+          UGUI=$(docker run --rm --entrypoint sh "$IMG" -c 'ls -d /opt/unity/Editor/Data/Resources/PackageManager/BuiltInPackages/com.unity.ugui 2>/dev/null || find / -maxdepth 8 -type d -name "com.unity.ugui*" 2>/dev/null | head -1')
+          echo "ugui at: $UGUI"
+          docker cp "$CID:$UGUI" ref/ugui
+          docker rm "$CID" >/dev/null
+          ls ref/Managed | head -20; ls ref/Managed/UnityEngine | wc -l
+          find ref/ugui -maxdepth 3 -name '*.asmdef' | head -20
+      - name: Compile
+        run: dotnet build .github/compile-check/Check.csproj -nologo -clp:NoSummary -v:q

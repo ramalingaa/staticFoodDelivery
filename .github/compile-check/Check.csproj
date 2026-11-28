@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Compile-only check of the game code against Unity 6 reference assemblies (see compile-check.yml). -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <DefineConstants>UNITY_EDITOR;UNITY_2021_3_OR_NEWER;UNITY_2022_3_OR_NEWER;UNITY_6000_0_OR_NEWER;UNITY_ANDROID</DefineConstants>
+    <Nullable>disable</Nullable>
+    <NoWarn>CS0618;CS0649;CS0414;CS0067;CS0169;CS0108;CS0114;CS0219;CS1998</NoWarn>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <OutputPath>$(MSBuildThisFileDirectory)../../ref/out/</OutputPath>
+    <Ref>$(MSBuildThisFileDirectory)../../ref/</Ref>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- uGUI is a package shipped as source: compile its runtime + editor code alongside ours -->
+    <Compile Include="$(Ref)ugui/Runtime/UGUI/**/*.cs" />
+    <Compile Include="../../unity/Assets/Scripts/**/*.cs" />
+    <Compile Include="../../unity/Assets/Editor/**/*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="$(Ref)Managed/UnityEngine/*.dll" Private="false" />
+    <Reference Include="$(Ref)Managed/UnityEditor.dll" Private="false" Condition="Exists('$(Ref)Managed/UnityEditor.dll')" />
+  </ItemGroup>
+</Project>
