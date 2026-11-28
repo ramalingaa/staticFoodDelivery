@@ -26,10 +26,15 @@ jobs:
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
       - name: Point the game at the tile server
         env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           TILE_BASE_URL: ${{ vars.TILE_BASE_URL }}
         run: |
-          test -n "$TILE_BASE_URL" || { echo "::error::Set the TILE_BASE_URL repository variable (see PUBLISHING.md)"; exit 1; }
-          sed -i "s#https://REPLACE_WITH_TILE_HOST/hyd3d/v1/#${TILE_BASE_URL}#" unity/Assets/Scripts/Geo.cs
+          if [ -z "$TILE_BASE_URL" ]; then .github/scripts/r2-setup.sh url; fi
+          URL="${TILE_BASE_URL:-$(grep '^TILE_BASE_URL=' "$GITHUB_ENV" | tail -1 | cut -d= -f2-)}"
+          sed -i "s#https://REPLACE_WITH_TILE_HOST/hyd3d/v1/#${URL}#" unity/Assets/Scripts/Geo.cs
+          grep -n "TileBaseUrl =" unity/Assets/Scripts/Geo.cs
+
       - uses: actions/cache@v4
         with:
           path: unity/Library

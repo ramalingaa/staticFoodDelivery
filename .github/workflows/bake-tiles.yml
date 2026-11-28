@@ -80,19 +80,22 @@ jobs:
           path: pipeline/out/v1
           retention-days: 14
 
+      - name: Set up Cloudflare R2 (bucket, public URL, upload keys)
+        if: ${{ inputs.upload }}
+        working-directory: .
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TILE_BASE_URL: ${{ vars.TILE_BASE_URL }}
+        run: .github/scripts/r2-setup.sh all
+
       - name: Upload to Cloudflare R2
         if: ${{ inputs.upload }}
-        env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          AWS_DEFAULT_REGION: auto
-          R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
-          R2_BUCKET: ${{ secrets.R2_BUCKET }}
         run: |
-          test -n "$R2_BUCKET" || { echo "::error::Set the R2_* repository secrets (see PUBLISHING.md)"; exit 1; }
           # tiles first, manifest last, so players never see a manifest pointing at missing files
           aws s3 sync out/v1 "s3://$R2_BUCKET/hyd3d/v1" --endpoint-url "$R2_ENDPOINT" --size-only --no-progress \
             --exclude manifest.json --cache-control "public, max-age=604800"
           aws s3 cp out/v1/manifest.json "s3://$R2_BUCKET/hyd3d/v1/manifest.json" --endpoint-url "$R2_ENDPOINT" \
             --content-type application/json --cache-control "no-cache"
           echo "Uploaded $(jq '.tiles | length' out/v1/manifest.json) tiles" >> "$GITHUB_STEP_SUMMARY"
+          curl -fsS "${TILE_BASE_URL}manifest.json" | jq '{built, tiles: (.tiles | length)}'

@@ -13,24 +13,24 @@ Rough timeline: map + first builds in a day; Play internal test in a day; produc
      && git branch -M main && git remote add origin git@github.com:<you>/hyderabad3d.git && git push -u origin main
    ```
 
-## 2. Map tiles on Cloudflare R2 (**you** create the bucket; CI does the rest)
-1. Cloudflare dashboard → R2 → **Create bucket** `hyd3d-tiles`.
-2. Bucket → Settings → **Public access**: enable the `r2.dev` subdomain (fine to start) or connect a custom domain such as `tiles.hyderabad3d.in` (better for production: caching + no rate limit).
-3. R2 → **Manage API tokens** → create a token with *Object Read & Write* on that bucket.
-4. GitHub repo → Settings → Secrets and variables → Actions:
-   - Secrets: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` (= `hyd3d-tiles`)
-   - Variable: `TILE_BASE_URL` = `https://<your-public-r2-host>/hyd3d/v1/` (must end with `/v1/`)
-5. Actions → **Bake map tiles** → Run workflow.
-   - Quick test first: `place` = `17.3616,78.4747`, `radius` = `2` (25 tiles around Charminar, ~15 min).
+## 2. Map tiles on Cloudflare R2 (**you**: 2 dashboard steps; CI does the rest)
+1. Cloudflare dashboard → **R2** → enable R2 for the account (one time; the free tier covers 10 GB, and all of GHMC is expected to be a few hundred MB).
+2. My Profile → **API Tokens** → Create token → *Create custom token*: permission **Account · Workers R2 Storage · Edit**, for your account. Copy the token.
+3. GitHub repo → Settings → Secrets and variables → Actions → add two secrets:
+   - `CLOUDFLARE_API_TOKEN` = the token
+   - `CLOUDFLARE_ACCOUNT_ID` = the Account ID (dashboard home → right sidebar, or the URL after `dash.cloudflare.com/`)
+4. Actions → **Bake map tiles** → Run workflow. The first run creates the `hyd3d-tiles` bucket, turns on its public URL, derives upload keys from the token and prints the tile URL in the run summary.
+   - Quick test first: `place` = `17.3616,78.4747`, `radius` = `2` (25 tiles around Charminar, ~10 min).
    - Then run it again with `place` empty for all of GHMC (~1,560 tiles; a few hours the first time, cached after).
-6. Check `https://<your-public-r2-host>/hyd3d/v1/manifest.json` opens in a browser.
+
+The game builds look the tile URL up with the same token, so there's nothing to copy by hand. Optional: set a `TILE_BASE_URL` repository *variable* to override it, e.g. once you connect a custom domain such as `tiles.hyderabad3d.in` (recommended before launch: the free `r2.dev` URL is rate-limited and meant for testing).
 
 To refresh the map later (OSM changes daily), re-run with **refresh** ticked. Players get the new tiles automatically: the app clears its tile cache when the manifest's build date changes.
 
 ## 3. Open the game in Unity (**you**, optional but recommended before CI)
 1. Install Unity Hub → Unity **6000.0.85f1** (Unity 6 LTS) with *Android Build Support* (incl. OpenJDK + SDK/NDK) and *iOS Build Support*.
 2. Open the `unity/` folder. Menu **Hyderabad 3D → Set up project**. This creates the scene and all player settings.
-3. Put your `TILE_BASE_URL` into `Assets/Scripts/Geo.cs` (`GameConfig.TileBaseUrl`) for local testing (CI does this automatically).
+3. Put the tile URL from the bake run summary into `Assets/Scripts/Geo.cs` (`GameConfig.TileBaseUrl`) for local testing (CI does this automatically).
 4. Press Play. Keyboard: W/A/S/D, Space = drift, Shift = boost, C = camera, R = back on road.
 5. Plug in an Android phone with USB debugging and use File → Build Profiles → Android → **Build and Run** to try it on a device.
 
