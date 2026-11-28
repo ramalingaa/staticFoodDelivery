@@ -20,7 +20,8 @@
     <Compile Include="../../unity/Assets/Editor/**/*.cs" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Managed/UnityEngine holds both UnityEngine.*Module and UnityEditor.*Module assemblies; the monolithic
+         UnityEditor.dll duplicates them, so it is deliberately not referenced -->
     <Reference Include="$(Ref)Managed/UnityEngine/*.dll" Private="false" />
-    <Reference Include="$(Ref)Managed/UnityEditor.dll" Private="false" Condition="Exists('$(Ref)Managed/UnityEditor.dll')" />
   </ItemGroup>
 </Project>
