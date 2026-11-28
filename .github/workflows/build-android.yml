@@ -1,0 +1,79 @@
+name: Build Android
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version name shown in the store (e.g. 0.1.0)'
+        required: true
+        default: '0.1.0'
+      versionCode:
+        description: 'Version code (must increase with every upload)'
+        required: true
+        default: '1'
+      publish:
+        description: 'Upload to the Play Console internal testing track'
+        type: boolean
+        default: false
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space for the Unity image
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+
+      - name: Point the game at the tile server
+        env:
+          TILE_BASE_URL: ${{ vars.TILE_BASE_URL }}
+        run: |
+          test -n "$TILE_BASE_URL" || { echo "::error::Set the TILE_BASE_URL repository variable (see PUBLISHING.md)"; exit 1; }
+          sed -i "s#https://REPLACE_WITH_TILE_HOST/hyd3d/v1/#${TILE_BASE_URL}#" unity/Assets/Scripts/Geo.cs
+          grep -n "TileBaseUrl =" unity/Assets/Scripts/Geo.cs
+
+      - uses: actions/cache@v4
+        with:
+          path: unity/Library
+          key: Library-Android-${{ hashFiles('unity/Packages/manifest.json', 'unity/ProjectSettings/ProjectVersion.txt') }}
+          restore-keys: Library-Android-
+
+      - uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: unity
+          targetPlatform: Android
+          buildMethod: Hyd3D.EditorTools.BuildScript.BuildAndroid
+          androidExportType: androidAppBundle
+          androidKeystoreName: upload.keystore
+          androidKeystoreBase64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          androidKeystorePass: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          androidKeyaliasName: ${{ secrets.ANDROID_KEYALIAS_NAME }}
+          androidKeyaliasPass: ${{ secrets.ANDROID_KEYALIAS_PASS }}
+          versioning: Custom
+          version: ${{ inputs.version }}
+          androidVersionCode: ${{ inputs.versionCode }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hyderabad3d-android-${{ inputs.version }}-${{ inputs.versionCode }}
+          path: build/Android
+
+      - name: Find the bundle
+        id: aab
+        run: echo "path=$(find build/Android -name '*.aab' | head -1)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload to Play Console (internal testing)
+        if: ${{ inputs.publish }}
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: in.hyderabad3d.game
+          releaseFiles: ${{ steps.aab.outputs.path }}
+          track: internal
+          status: completed

@@ -1,0 +1,91 @@
+name: Build iOS
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version (e.g. 0.1.0)'
+        required: true
+        default: '0.1.0'
+      buildNumber:
+        description: 'Build number (must increase with every upload)'
+        required: true
+        default: '1'
+      testflight:
+        description: 'Sign and upload to TestFlight (needs the Apple secrets)'
+        type: boolean
+        default: false
+
+jobs:
+  xcode-project:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space for the Unity image
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - name: Point the game at the tile server
+        env:
+          TILE_BASE_URL: ${{ vars.TILE_BASE_URL }}
+        run: |
+          test -n "$TILE_BASE_URL" || { echo "::error::Set the TILE_BASE_URL repository variable (see PUBLISHING.md)"; exit 1; }
+          sed -i "s#https://REPLACE_WITH_TILE_HOST/hyd3d/v1/#${TILE_BASE_URL}#" unity/Assets/Scripts/Geo.cs
+      - uses: actions/cache@v4
+        with:
+          path: unity/Library
+          key: Library-iOS-${{ hashFiles('unity/Packages/manifest.json', 'unity/ProjectSettings/ProjectVersion.txt') }}
+          restore-keys: Library-iOS-
+      - uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: unity
+          targetPlatform: iOS
+          buildMethod: Hyd3D.EditorTools.BuildScript.BuildIOS
+          versioning: Custom
+          version: ${{ inputs.version }}
+          customParameters: -iosBuildNumber ${{ inputs.buildNumber }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hyderabad3d-ios-xcode
+          path: build/iOS
+
+  testflight:
+    needs: xcode-project
+    if: ${{ inputs.testflight }}
+    runs-on: macos-latest
+    timeout-minutes: 90
+    env:
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: hyderabad3d-ios-xcode
+          path: xcode
+      - name: Archive, sign and upload
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          set -euo pipefail
+          KEY="$RUNNER_TEMP/AuthKey.p8"; printf '%s' "$ASC_KEY_P8" > "$KEY"
+          PROJ=$(find xcode -name 'Unity-iPhone.xcodeproj' -maxdepth 3 | head -1)
+          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+          xcodebuild -project "$PROJ" -scheme Unity-iPhone -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/app.xcarchive" DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic "${AUTH[@]}" archive
+          cat > "$RUNNER_TEMP/export.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+            <key>signingStyle</key><string>automatic</string>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/app.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/export.plist" \
+            -exportPath "$RUNNER_TEMP/export" "${AUTH[@]}"
+          rm -f "$KEY"

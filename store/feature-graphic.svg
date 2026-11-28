@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="500" viewBox="0 0 1024 500">
+<rect width="1024" height="500" fill="#f2c40c"/>
+<path d="M0 400 H1024 V500 H0Z" fill="#1d1a16"/>
+<g stroke="#f2c40c" stroke-width="10" stroke-linecap="round"><path d="M40 450h80M200 450h80M360 450h80M520 450h80M680 450h80M840 450h80"/></g>
+<g transform="translate(40,40) scale(0.72)" fill="#1d1a16">
+<rect x="150" y="230" width="212" height="170"/><rect x="140" y="214" width="232" height="22"/>
+<rect x="126" y="110" width="30" height="290"/><rect x="356" y="110" width="30" height="290"/>
+<circle cx="141" cy="104" r="20"/><circle cx="371" cy="104" r="20"/>
+<path d="M135 88 L141 54 L147 88Z M365 88 L371 54 L377 88Z"/>
+<rect x="118" y="180" width="46" height="12" rx="4"/><rect x="348" y="180" width="46" height="12" rx="4"/>
+<rect x="118" y="260" width="46" height="12" rx="4"/><rect x="348" y="260" width="46" height="12" rx="4"/>
+</g>
+<path d="M188 328 V270 A36 36 0 0 1 260 270 V328Z" transform="translate(-0,0)" fill="#f2c40c"/>
+<text x="420" y="215" font-family="DejaVu Sans, Arial, sans-serif" font-weight="bold" font-size="80" fill="#1d1a16">HYDERABAD</text>
+<text x="420" y="315" font-family="DejaVu Sans, Arial, sans-serif" font-weight="bold" font-size="80" fill="#c4222e">3D</text>
+<text x="575" y="306" font-family="DejaVu Sans, Arial, sans-serif" font-size="30" fill="#1d1a16">Drive the real city</text>
+</svg>

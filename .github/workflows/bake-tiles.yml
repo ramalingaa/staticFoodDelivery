@@ -1,0 +1,90 @@
+name: Bake map tiles
+
+# Downloads Hyderabad (GHMC) from OpenStreetMap via Overpass, bakes Unity mesh tiles + minimaps,
+# and uploads them to Cloudflare R2. First full run takes a few hours; later runs reuse the cache.
+on:
+  workflow_dispatch:
+    inputs:
+      place:
+        description: 'Only bake around "lat,lon" (blank = all of GHMC)'
+        required: false
+        default: ''
+      radius:
+        description: 'Tile radius around the place'
+        required: false
+        default: '2'
+      refresh:
+        description: 'Re-download OSM data (ignore the cache)'
+        type: boolean
+        default: false
+      upload:
+        description: 'Upload to Cloudflare R2'
+        type: boolean
+        default: true
+
+concurrency: bake-tiles
+
+jobs:
+  bake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    defaults:
+      run:
+        working-directory: pipeline
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: pipeline/package-lock.json
+
+      - name: Restore OSM download cache
+        if: ${{ !inputs.refresh }}
+        uses: actions/cache/restore@v4
+        with:
+          path: pipeline/raw
+          key: osm-raw-${{ github.run_id }}
+          restore-keys: osm-raw-
+
+      - run: npm ci
+      - run: npm test
+
+      - name: Download + bake
+        env:
+          PLACE: ${{ inputs.place }}
+          RADIUS: ${{ inputs.radius }}
+        run: |
+          if [ -n "$PLACE" ]; then
+            node bake.mjs --place "$PLACE" --radius "$RADIUS" --concurrency 2 --allow-fail
+          else
+            node bake.mjs --concurrency 2 --allow-fail
+          fi
+
+      - name: Bake every cached tile (keeps the manifest complete)
+        run: node bake.mjs --offline --allow-fail
+
+      - name: Save OSM download cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: pipeline/raw
+          key: osm-raw-${{ github.run_id }}
+
+      - name: Upload to Cloudflare R2
+        if: ${{ inputs.upload }}
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        run: |
+          test -n "$R2_BUCKET" || { echo "::error::Set the R2_* repository secrets (see PUBLISHING.md)"; exit 1; }
+          # tiles first, manifest last, so players never see a manifest pointing at missing files
+          aws s3 sync out/v1 "s3://$R2_BUCKET/hyd3d/v1" --endpoint-url "$R2_ENDPOINT" --size-only --no-progress \
+            --exclude manifest.json --cache-control "public, max-age=604800"
+          aws s3 cp out/v1/manifest.json "s3://$R2_BUCKET/hyd3d/v1/manifest.json" --endpoint-url "$R2_ENDPOINT" \
+            --content-type application/json --cache-control "no-cache"
+          echo "Uploaded $(jq '.tiles | length' out/v1/manifest.json) tiles" >> "$GITHUB_STEP_SUMMARY"

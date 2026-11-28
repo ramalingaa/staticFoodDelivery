@@ -1,0 +1,16 @@
+{
+  "name": "hyderabad3d-pipeline",
+  "private": true,
+  "type": "module",
+  "description": "Bakes OpenStreetMap data for Hyderabad into game tiles",
+  "scripts": {
+    "bake": "node bake.mjs",
+    "test": "node test/run.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "sharp": "^0.35.5"
+  }
+}
